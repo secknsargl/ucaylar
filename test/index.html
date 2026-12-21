@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ü.A. Test">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b1f4a">
+<title>Üç Aylar TEST</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b1f4a;overflow:hidden}
+  iframe{position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:#1b1f4a}
+  #yuk{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font:700 18px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center}
+  #yuk small{display:block;margin-top:8px;font-weight:500;opacity:.7;font-size:14px}
+</style>
+</head>
+<body>
+<div id="yuk">🌙 Üç Aylar açılıyor…<small>İlk açılış birkaç saniye sürebilir</small></div>
+<script>
+// Kapi sayfasi: siteyi tam ekran acar, ogrenci kodunu bu telefonun hafizasinda tutar.
+// Kod bu sayfanin adresinde YOK; link paylasilsa bile baskasi giremez.
+(function () {
+  var SITE = 'https://script.google.com/macros/s/AKfycbyRAFNzlILq8ZyLmTYdHaCr6LC8USScW3qet7gfti1hgwcITSxFCiugkEQ5MicOlqqO/exec';
+  var ANAHTAR = 'ucAylarKodTest';
+  var kod = '';
+  try { kod = localStorage.getItem(ANAHTAR) || ''; } catch (e) {}
+  var src = SITE + '?kapi=' + encodeURIComponent(location.origin) + (kod ? '&k=' + encodeURIComponent(kod) : '');
+  var f = document.createElement('iframe');
+  f.src = src;
+  f.setAttribute('allow', 'clipboard-write');
+  f.addEventListener('load', function () { var y = document.getElementById('yuk'); if (y) y.remove(); });
+  document.body.appendChild(f); var pr=document.createElement('div'); pr.style.cssText='position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(pr); function boyut(){ var st=parseFloat(getComputedStyle(pr).paddingTop)||0, yatay=innerWidth>innerHeight, h=navigator.standalone?(yatay?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height)):innerHeight; f.style.top=st+'px'; f.style.height=Math.max(100,h-st)+'px'; } boyut(); addEventListener('resize',boyut); addEventListener('orientationchange',function(){setTimeout(boyut,300);});
+  window.addEventListener('message', function (e) {
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
+    var d = e.data; if (!d || d.ucAylar !== 1) return;
+    try {
+      if (d.kod) localStorage.setItem(ANAHTAR, String(d.kod).slice(0, 20));
+      else localStorage.removeItem(ANAHTAR);
+    } catch (x) {}
+  });
+})();
+</script>
+</body>
+</html>

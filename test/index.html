@@ -31,7 +31,30 @@
   f.src = src;
   f.setAttribute('allow', 'clipboard-write');
   f.addEventListener('load', function () { var y = document.getElementById('yuk'); if (y) y.remove(); });
-  document.body.appendChild(f); var pr=document.createElement('div'); pr.style.cssText='position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(pr); function boyut(){ var st=parseFloat(getComputedStyle(pr).paddingTop)||0, yatay=innerWidth>innerHeight, h=navigator.standalone?(yatay?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height)):innerHeight; f.style.top=st+'px'; f.style.height=Math.max(100,h-st)+'px'; } boyut(); addEventListener('resize',boyut); addEventListener('orientationchange',function(){setTimeout(boyut,300);});
+  document.body.appendChild(f);
+  // Ekran olcusu: ustteki saat cubugunun payi acilista gec gelebilir, bu yuzden birkac kez yeniden olculur.
+  var pr = document.createElement('div');
+  pr.style.cssText = 'position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+  document.body.appendChild(pr);
+  var vv = window.visualViewport, bekle = 0;
+  function boyut() {
+    var st = parseFloat(getComputedStyle(pr).paddingTop) || 0, yatay = innerWidth > innerHeight;
+    var h = navigator.standalone ? (yatay ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height)) : innerHeight;
+    var ust = st + 'px', boy = Math.max(100, h - st) + 'px';
+    if (f.style.top !== ust) f.style.top = ust;
+    if (f.style.height !== boy) f.style.height = boy;
+    // Klavye kapandiktan sonra sayfa yukari kaymis kalmasin
+    var mesgul = vv && (vv.scale > 1.01 || innerHeight - vv.height > 120);
+    if (!mesgul && (window.scrollX || window.scrollY || (vv && vv.offsetTop > 0))) window.scrollTo(0, 0);
+  }
+  function tazele() { boyut(); [100, 400, 1000, 2500].forEach(function (ms) { setTimeout(boyut, ms); }); }
+  function sonra() { clearTimeout(bekle); bekle = setTimeout(boyut, 150); }
+  tazele();
+  f.addEventListener('load', tazele);
+  ['resize', 'orientationchange', 'pageshow', 'focus'].forEach(function (o) { window.addEventListener(o, tazele); });
+  document.addEventListener('visibilitychange', tazele);
+  window.addEventListener('scroll', sonra);
+  if (vv) { vv.addEventListener('resize', sonra); vv.addEventListener('scroll', sonra); }
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
     var d = e.data; if (!d || d.ucAylar !== 1) return;

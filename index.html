@@ -11,10 +11,17 @@
 <title>Üç Aylar</title>
 <style>
   html,body{margin:0;height:100%;background:#1b1f4a;overflow:hidden}
-  iframe{position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:#1b1f4a}
+  /* Cercevenin boyunu tarayici belirler: klasik gorunumde saat seridinin altindan baslar, yeni gorunumde (html.tam) butun ekrani kaplar */
+  iframe{position:fixed;left:0;top:env(safe-area-inset-top,0px);width:100%;height:calc(100% - env(safe-area-inset-top,0px));border:0;background:#1b1f4a}
+  html.tam iframe{top:0;height:100%}
+  /* iPhone ana ekran uygulamasi (html.ana): sayfa ekrandan kisaysa ya da kaydirmasi kilitliyse iPhone alttan saat seridi kadar yer kesiyor (WebKit 301108).
+     Bu yuzden sayfa ekran boyunda tutulur ve overflow:hidden KULLANILMAZ. */
+  html.ana{height:100vh;min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)));overflow:visible;overscroll-behavior:none}
+  html.ana body{height:100vh;overflow:visible;overscroll-behavior:none}
   #yuk{position:fixed;z-index:2;pointer-events:none;inset:0;display:grid;place-items:center;color:#fff;font:700 18px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center}
   #yuk small{display:block;margin-top:8px;font-weight:500;opacity:.7;font-size:14px}
 </style>
+<script>if (navigator.standalone) document.documentElement.classList.add('ana');</script>
 </head>
 <body>
 <div id="yuk">🌙 Üç Aylar açılıyor…<small>İlk açılış birkaç saniye sürebilir</small></div>
@@ -47,21 +54,17 @@
   }
   try { var eskiRenk = (localStorage.getItem(ANAHTAR + 'Renk') || '').split('|'); if (!/~k$/.test(kod)) boya(eskiRenk[0] || '', eskiRenk[1] || ''); } catch (e) {}
   document.body.appendChild(f);
-  // Ekran olcusu: ustteki saat cubugunun payi acilista gec gelebilir, bu yuzden birkac kez yeniden olculur.
+  // Seritlerin boyu (saat seridi, alttaki cizgi) olculur ve yeni gorunume bildirilir. Acilista gec gelebildigi icin birkac kez bakilir.
   var pr = document.createElement('div');
   pr.style.cssText = 'position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
   document.body.appendChild(pr);
-  // tam: yeni gorunum 'kenardan kenara ciziyorum' dedi. O zaman cerceve saat seridinin altina uzanir ve seritlerin boyu uygulamaya yollanir.
-  // Klasik gorunum bunu soylemez, onda cerceve eskisi gibi saat seridinin altindan baslar.
+  // tam: yeni gorunum 'kenardan kenara ciziyorum' dedi (html.tam). Klasik gorunum bunu soylemez.
   var tam = false, kaynak = null, kaynakYer = '', yollanan = '';
   var vv = window.visualViewport, bekle = 0;
   function boyut() {
-    var ol = getComputedStyle(pr), st = parseFloat(ol.paddingTop) || 0, sa = parseFloat(ol.paddingBottom) || 0, yatay = innerWidth > innerHeight;
-    var h = navigator.standalone ? (yatay ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height)) : innerHeight;
-    var bas = tam ? 0 : st, ust = bas + 'px', boy = Math.max(100, h - bas) + 'px';
-    if (navigator.standalone && innerHeight < h - 1) document.documentElement.style.minHeight = h + 'px';
-    if (f.style.top !== ust) f.style.top = ust;
-    if (f.style.height !== boy) f.style.height = boy;
+    var ol = getComputedStyle(pr), st = parseFloat(ol.paddingTop) || 0, sa = parseFloat(ol.paddingBottom) || 0;
+    // iPhone ekrani yine de kisa verdiyse alttaki pay zaten cercevenin disinda kalmistir, iki kez sayilmaz
+    if (navigator.standalone) sa = Math.max(0, sa - Math.max(0, (innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height)) - f.getBoundingClientRect().bottom));
     if (tam && kaynak && yollanan !== st + '|' + sa) { yollanan = st + '|' + sa; try { kaynak.postMessage({ ucAylarEkran: 1, ust: st, alt: sa }, kaynakYer); } catch (x) {} }
     // Klavye kapandiktan sonra sayfa yukari kaymis kalmasin
     var mesgul = vv && (vv.scale > 1.01 || innerHeight - vv.height > 120);
@@ -79,7 +82,7 @@
     if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
     var d = e.data;
     if (d && (d.ucAylarEkran === 1 || d.ucAylar === 1)) yukKalk();
-    if (d && d.ucAylarEkran === 1) { tam = true; kaynak = e.source; kaynakYer = e.origin; yollanan = ''; boya(String(d.ust), String(d.alt)); boyut(); return; }
+    if (d && d.ucAylarEkran === 1) { tam = true; document.documentElement.classList.add('tam'); kaynak = e.source; kaynakYer = e.origin; yollanan = ''; boya(String(d.ust), String(d.alt)); boyut(); return; }
     if (!d || d.ucAylar !== 1) return;
     try {
       if (d.kod) localStorage.setItem(ANAHTAR, String(d.kod).slice(0, 20));

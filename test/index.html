@@ -66,22 +66,32 @@
     // iPhone ekrani yine de kisa verdiyse alttaki pay zaten cercevenin disinda kalmistir, iki kez sayilmaz
     if (navigator.standalone) sa = Math.max(0, sa - Math.max(0, (innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height)) - f.getBoundingClientRect().bottom));
     if (tam && kaynak && yollanan !== st + '|' + sa) { yollanan = st + '|' + sa; try { kaynak.postMessage({ ucAylarEkran: 1, ust: st, alt: sa }, kaynakYer); } catch (x) {} }
-    // Klavye kapandiktan sonra sayfa yukari kaymis kalmasin
-    var mesgul = vv && (vv.scale > 1.01 || innerHeight - vv.height > 120);
-    if (!mesgul && (window.scrollX || window.scrollY || (vv && vv.offsetTop > 0))) window.scrollTo(0, 0);
+  }
+  // Klavye ACIKKEN sayfanin yerine dokunulmaz: iPhone yazilan kutuyu gostermek icin sayfayi kendisi kaydirir, geri alinirsa her harfte asagi yukari ziplar.
+  // Bu yuzden 'scroll' olayi dinlenmez; sayfa yalniz klavye KAPANINCA (ekran yeniden buyuyunce ya da uygulama 'yazi bitti' deyince) basa alinir.
+  var yaziyor = false, enBoy = 0, kisaldi = false;
+  function basaAl() {
+    if (yaziyor || (vv && (vv.scale > 1.01 || vv.height < enBoy - 100))) return;
+    if (window.scrollX || window.scrollY || (vv && vv.offsetTop > 0)) window.scrollTo(0, 0);
+  }
+  function klavyeBak() {
+    if (!vv) return;
+    enBoy = Math.max(enBoy, vv.height);
+    if (vv.height < enBoy - 100) kisaldi = true;
+    else if (kisaldi) { kisaldi = false; yaziyor = false; clearTimeout(bekle); bekle = setTimeout(basaAl, 200); }
   }
   function tazele() { boyut(); [100, 400, 1000, 2500].forEach(function (ms) { setTimeout(boyut, ms); }); }
-  function sonra() { clearTimeout(bekle); bekle = setTimeout(boyut, 150); }
   tazele();
   f.addEventListener('load', tazele);
   ['resize', 'orientationchange', 'pageshow', 'focus'].forEach(function (o) { window.addEventListener(o, tazele); });
   document.addEventListener('visibilitychange', tazele);
-  window.addEventListener('scroll', sonra);
-  if (vv) { vv.addEventListener('resize', sonra); vv.addEventListener('scroll', sonra); }
+  window.addEventListener('orientationchange', function () { enBoy = 0; kisaldi = false; });
+  if (vv) { klavyeBak(); vv.addEventListener('resize', klavyeBak); }
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
     var d = e.data;
     if (d && (d.ucAylarEkran === 1 || d.ucAylar === 1)) yukKalk();
+    if (d && 'ucAylarYazi' in d) { yaziyor = d.ucAylarYazi === 1; if (!yaziyor) { setTimeout(basaAl, 100); setTimeout(basaAl, 500); } return; }
     if (d && d.ucAylarEkran === 1) { tam = true; document.documentElement.classList.add('tam'); kaynak = e.source; kaynakYer = e.origin; yollanan = ''; boya(String(d.ust), String(d.alt)); boyut(); return; }
     if (!d || d.ucAylar !== 1) return;
     try {

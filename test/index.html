@@ -87,11 +87,22 @@
   document.addEventListener('visibilitychange', tazele);
   window.addEventListener('orientationchange', function () { enBoy = 0; kisaldi = false; });
   if (vv) { klavyeBak(); vv.addEventListener('resize', klavyeBak); }
+  // Oyun sesi: iPhone sessizdeyken oyunlarin sesi cikmaz; bunu cercevenin icindeki uygulama degil, yalniz bu dis sayfa acabilir (WebKit 237322, 249577).
+  // Oyun acikken ses 'playback' olur (muzik calan uygulamalar gibi), oyun kapaninca ya da uygulamadan cikinca 'auto' olur.
+  var oyunSesi = false, sesTuru = 'auto';
+  function sesYaz() {
+    var y = oyunSesi && !document.hidden ? 'playback' : 'auto';
+    if (y === sesTuru || !navigator.audioSession) return;
+    try { navigator.audioSession.type = y; sesTuru = y; } catch (x) {}
+  }
+  document.addEventListener('visibilitychange', sesYaz);
+  f.addEventListener('load', function () { oyunSesi = false; sesYaz(); });
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
     var d = e.data;
     if (d && (d.ucAylarEkran === 1 || d.ucAylar === 1)) yukKalk();
     if (d && 'ucAylarYazi' in d) { yaziyor = d.ucAylarYazi === 1; if (!yaziyor) { setTimeout(basaAl, 100); setTimeout(basaAl, 500); } return; }
+    if (d && 'ucAylarSes' in d) { oyunSesi = d.ucAylarSes === 1; sesYaz(); return; }
     if (d && d.ucAylarEkran === 1) { tam = true; document.documentElement.classList.add('tam'); kaynak = e.source; kaynakYer = e.origin; yollanan = ''; boya(String(d.ust), String(d.alt)); boyut(); return; }
     if (!d || d.ucAylar !== 1) return;
     try {

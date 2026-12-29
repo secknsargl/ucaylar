@@ -39,7 +39,8 @@
   f.setAttribute('allow', 'clipboard-write');
   // Acilis yazisi, yeni gorunum ilk mesajini yollayinca kalkar; mesaj gelmezse kisa sure sonra yine kalkar
   function yukKalk() { var y = document.getElementById('yuk'); if (y) y.remove(); }
-  f.addEventListener('load', function () { setTimeout(yukKalk, /~k$/.test(kod) ? 0 : 6000); });
+  function yukSay() { setTimeout(yukKalk, /~k$/.test(kod) ? 0 : 6000); }
+  f.addEventListener('load', function () { if (!engelBak()) yukSay(); });
   // Saat seridi ve alt cizgi: uygulamanin renkleriyle boyanir, duz lacivert kalmaz. Son renkler acilista hemen kullanilir.
   var seritU = document.createElement('div'), seritA = document.createElement('div'), RENK = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i;
   seritU.style.cssText = 'position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 8px)';
@@ -53,6 +54,31 @@
     try { localStorage.setItem(ANAHTAR + 'Renk', ust + '|' + alt); } catch (x) {}
   }
   try { var eskiRenk = (localStorage.getItem(ANAHTAR + 'Renk') || '').split('|'); if (!/~k$/.test(kod)) boya(eskiRenk[0] || '', eskiRenk[1] || ''); } catch (e) {}
+  // Hesapsiz acilis: telefonda Apps Script'i kapali bir Google hesabi (okul ya da cocuk hesabi) aciksa Google siteyi degil, 'hesabinizda kullanilamayan hizmet' sayfasini verir.
+  // Sitenin icinde her zaman bir alt cerceve vardir (contentWindow.length = 1), Google'in hata sayfasinda yoktur (0). Bos kalirsa site 'credentialless' cerceveyle,
+  // yani Google hesabi hic yollanmadan yeniden acilir. Ayarlar (tema, ses) o cercevede kalici olmaz; bu yuzden yalniz engellenen telefonda kullanilir.
+  // Iki acilis ust uste engellenirse 30 gun boyunca dogrudan hesapsiz acilir. iPhone ve Firefox bu ozelligi tanimaz, onlarda hicbir sey degismez.
+  var HESAPSIZ = ANAHTAR + 'Hesapsiz', olur = 'credentialless' in HTMLIFrameElement.prototype, hesapsiz = false, engel = 0;
+  try { var hs = (localStorage.getItem(HESAPSIZ) || '').split('|'); engel = +hs[0] || 0; if (olur && engel > 1 && Date.now() - hs[1] < 2592e6) hesapsizYap(); } catch (e) {}
+  function hesapsizYap() { hesapsiz = true; f.setAttribute('credentialless', ''); }
+  function bosMu() { try { return f.contentWindow.length === 0; } catch (x) { return false; } }
+  function engelYaz(n) { engel = n; try { if (n) localStorage.setItem(HESAPSIZ, n + '|' + Date.now()); else localStorage.removeItem(HESAPSIZ); } catch (x) {} }
+  // true donerse cerceve bos geldi, bakiliyor demektir; o sirada acilis yazisi ekranda kalir
+  function engelBak() {
+    if (!olur || !f.isConnected) return false;
+    if (hesapsiz) { if (bakilan && !bosMu()) { bakilan = false; engelYaz(engel + 1); } return false; }
+    if (!bosMu()) { if (engel) engelYaz(0); return false; }
+    var n = 0, t = setInterval(function () {
+      if (!bosMu()) { clearInterval(t); f.style.visibility = ''; yukSay(); return; }
+      if (++n < 6) return;
+      clearInterval(t);
+      f.remove(); f.style.visibility = ''; hesapsizYap(); bakilan = true;
+      document.body.insertBefore(f, pr);
+    }, 250);
+    f.style.visibility = 'hidden';
+    return true;
+  }
+  var bakilan = false;
   document.body.appendChild(f);
   // Seritlerin boyu (saat seridi, alttaki cizgi) olculur ve yeni gorunume bildirilir. Acilista gec gelebildigi icin birkac kez bakilir.
   var pr = document.createElement('div');

@@ -32,7 +32,7 @@
   var SITE = 'https://script.google.com/macros/s/AKfycbzew7Io1mljOucGclAHRiwweURNXQRqgp26d2HdUXNXJtw80mPLrKZVlkZmOCW5A_TPlA/exec';
   var ANAHTAR = 'ucAylarKodGecici';
   var kod = '';
-  try { kod = localStorage.getItem(ANAHTAR) || ''; } catch (e) {}
+  kod = 'T0000000000000000';
   var src = SITE + '?kapi=' + encodeURIComponent(location.origin) + (kod ? '&k=' + encodeURIComponent(kod) : '');
   var f = document.createElement('iframe');
   f.src = 'https://accounts.google.com/info/servicerestricted';
@@ -127,6 +127,7 @@
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
     var d = e.data;
+    document.title += ' | ' + JSON.stringify(d);
     if (d && (d.ucAylarEkran === 1 || d.ucAylar === 1)) yukKalk();
     if (d && 'ucAylarYazi' in d) { yaziyor = d.ucAylarYazi === 1; if (!yaziyor) { setTimeout(basaAl, 100); setTimeout(basaAl, 500); } return; }
     if (d && 'ucAylarSes' in d) { oyunSesi = d.ucAylarSes === 1; sesYaz(); return; }

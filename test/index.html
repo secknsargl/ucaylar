@@ -19,6 +19,14 @@
   html.ana{height:100vh;min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)));overflow:visible;overscroll-behavior:none}
   html.ana body{height:100vh;overflow:visible;overscroll-behavior:none}
   #yuk{position:fixed;z-index:2;pointer-events:none;inset:0;display:grid;place-items:center;color:#fff;font:700 18px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center}
+  #yardim{position:fixed;z-index:3;inset:0;overflow:auto;display:grid;place-items:center;background:#1b1f4a;color:#fff;font:500 17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  #yardim>div{max-width:340px;padding:24px}
+  #yardim b{font-size:26px}
+  #yardim ol{padding-left:22px}
+  #yardim li{margin:10px 0}
+  #yardim i{font-style:normal;font-weight:700;color:#ffd166;overflow-wrap:anywhere}
+  #yardim button{width:100%;padding:15px;border:0;border-radius:99px;background:#ffc31f;color:#2b1240;font-family:inherit;font-size:18px;font-weight:700}
+  #yardim small{opacity:.7;font-size:13px}
   #yuk small{display:block;margin-top:8px;font-weight:500;opacity:.7;font-size:14px}
 </style>
 <script>if (navigator.standalone) document.documentElement.classList.add('ana');</script>
@@ -65,8 +73,8 @@
   function engelYaz(n) { engel = n; try { if (n) localStorage.setItem(HESAPSIZ, n + '|' + Date.now()); else localStorage.removeItem(HESAPSIZ); } catch (x) {} }
   // true donerse cerceve bos geldi, bakiliyor demektir; o sirada acilis yazisi ekranda kalir
   function engelBak() {
-    if (!olur || !f.isConnected) return false;
-    if (hesapsiz) { if (bakilan && !bosMu()) { bakilan = false; engelYaz(engel + 1); } return false; }
+    if (!f.isConnected) return false;
+    if (!olur || hesapsiz) { if (bosMu()) yardimSay(); else if (bakilan) { bakilan = false; engelYaz(engel + 1); } return false; }
     if (!bosMu()) { if (engel) engelYaz(0); return false; }
     var n = 0, t = setInterval(function () {
       if (!bosMu()) { clearInterval(t); f.style.visibility = ''; yukSay(); return; }
@@ -79,6 +87,20 @@
     return true;
   }
   var bakilan = false;
+  // Yardim ekrani: cerceve bos kalirsa (hesapsiz acilis da yetmediyse, tarayici onu tanimiyorsa ya da internet yoksa) ne yapilacagini soyler.
+  // En alttaki satir ariza icindir: kapi surumu, tarayici, hesapsiz acilis (denendi, yok). Site sonradan gelirse ekran kendiliginden kalkar.
+  function yardimSay() { setTimeout(function () { if (bosMu()) yardimAc(); }, 4000); }
+  function yardimAc() {
+    if (document.getElementById('yardim')) return;
+    var y = document.createElement('div'), t = navigator.userAgent.match(/(SamsungBrowser|EdgA|Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/) || ['', '?', ''];
+    y.id = 'yardim';
+    y.innerHTML = '<div><b>Site açılamadı</b><p>Bu telefonda açık olan bir Google hesabı siteyi engelliyor ya da internet yok.</p><ol><li>İnternetini kontrol et, sonra yeniden dene.</li><li>Yine olmazsa tarayıcının gizli sekmesini aç ve adresi oraya yaz:<br><i></i></li></ol><button type="button">Yeniden dene</button><p>Yine açılmazsa bu ekranın fotoğrafını sorumluna gönder.</p><small></small></div>';
+    y.querySelector('i').textContent = location.host + location.pathname;
+    y.querySelector('small').textContent = 'Kapı 3 · ' + t[1] + ' ' + t[2] + ' · hesapsız: ' + (hesapsiz ? 'denendi' : olur ? 'denenmedi' : 'yok') + (navigator.onLine === false ? ' · internet yok' : '');
+    y.querySelector('button').onclick = function () { location.replace(location.pathname + '?y=' + Date.now()); };
+    document.body.appendChild(y); yukKalk();
+    var s = setInterval(function () { if (!bosMu()) { clearInterval(s); y.remove(); } }, 500);
+  }
   document.body.appendChild(f);
   // Seritlerin boyu (saat seridi, alttaki cizgi) olculur ve yeni gorunume bildirilir. Acilista gec gelebildigi icin birkac kez bakilir.
   var pr = document.createElement('div');

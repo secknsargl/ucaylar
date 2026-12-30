@@ -73,7 +73,7 @@
   function engelYaz(n) { engel = n; try { if (n) localStorage.setItem(HESAPSIZ, n + '|' + Date.now()); else localStorage.removeItem(HESAPSIZ); } catch (x) {} }
   // true donerse cerceve bos geldi, bakiliyor demektir; o sirada acilis yazisi ekranda kalir
   function engelBak() {
-    if (!f.isConnected) return false;
+    if (!f.isConnected || dogrudan) return false;
     if (!olur || hesapsiz) { if (bosMu()) yardimSay(); else if (bakilan) { bakilan = false; engelYaz(engel + 1); } return false; }
     if (!bosMu()) { if (engel) engelYaz(0); return false; }
     var n = 0, t = setInterval(function () {
@@ -87,25 +87,70 @@
     return true;
   }
   var bakilan = false;
+  // Dogrudan yol: iki cerceve de engellenirse (ebeveyn denetimli cocuk hesabi) uygulamanin sayfasi Google hesabi yollanmadan 'fetch' ile alinir ve kapinin icinde acilir.
+  // google.script.run yerine asagidaki kopru gecer: cagriyi Code.gs'teki doPost'a yollar. localStorage, TEST ile canli karismasin diye kendi on adiyla tutulur.
+  // Bir kez ise yarayinca 30 gun boyunca beklemeden bu yol kullanilir. Normal acilan telefonlarda hic calismaz.
+  var DOGRUDAN = ANAHTAR + 'Dogrudan', dogrudan = false, dogrudanSon = 'yok';
+  function iste(g) {
+    return fetch(SITE, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(g) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function kopru(SITE, ON, PAR) {
+    var L = window.localStorage, D = { getItem: function (k) { return L.getItem(ON + k); }, setItem: function (k, v) { L.setItem(ON + k, v); }, removeItem: function (k) { L.removeItem(ON + k); } };
+    try { Object.defineProperty(window, 'localStorage', { configurable: true, value: D }); } catch (x) {}
+    function cagir(ad, a, o) {
+      fetch(SITE, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ f: ad, a: a }) })
+        .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+        .then(function (c) { return c; }, function () { return { hata: 'NetworkError: Connection failure due to HTTP 0' }; })
+        .then(function (c) {
+          if (c.ok) { if (o.ok) o.ok(c.s, o.u); return; }
+          var h = new Error(c.hata || 'Sunucu hatası'); h.name = 'ScriptError'; if (o.ol) o.ol(h, o.u); else console.error(h);
+        });
+    }
+    function kos(o) {
+      return new Proxy({}, { get: function (_, ad) {
+        if (typeof ad !== 'string' || ad === 'then') return undefined;
+        if (ad === 'withSuccessHandler') return function (h) { return kos({ ok: h, ol: o.ol, u: o.u }); };
+        if (ad === 'withFailureHandler') return function (h) { return kos({ ok: o.ok, ol: h, u: o.u }); };
+        if (ad === 'withUserObject') return function (u) { return kos({ ok: o.ok, ol: o.ol, u: u }); };
+        return function () { cagir(ad, [].slice.call(arguments), o); };
+      } });
+    }
+    window.google = { script: { run: kos({}), url: { getLocation: function (h) { setTimeout(function () { h({ hash: '', parameter: PAR, parameters: {} }); }, 0); } }, host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: { focus: function () {} } } } };
+  }
+  function dogrudanAc() {
+    if (dogrudan) return; dogrudan = true; dogrudanSon = 'bekliyor';
+    iste({ sayfa: 1, kapi: location.origin, k: kod }).then(function (c) {
+      if (!c.html) throw new Error(c.hata || 'sayfa yok');
+      var b = '<script>(' + kopru + ')(' + JSON.stringify(SITE) + ',' + JSON.stringify(ANAHTAR + '.') + ',' + JSON.stringify({ kapi: location.origin, k: kod }).replace(/</g, '\\u003c') + ')<\/script>', h = c.html;
+      h = /<head(\s[^>]*)?>/i.test(h) ? h.replace(/<head(\s[^>]*)?>/i, function (m) { return m + b; }) : '<!DOCTYPE html>' + b + h;
+      dogrudanSon = 'açıldı'; f.remove(); f.removeAttribute('credentialless'); f.removeAttribute('src'); f.style.visibility = ''; f.srcdoc = h; document.body.insertBefore(f, pr);
+      var y = document.getElementById('yardim'); if (y) y.remove();
+      try { localStorage.setItem(DOGRUDAN, String(Date.now())); } catch (x) {}
+    }).catch(function (x) { dogrudanSon = String(x && x.message || x).slice(0, 60); try { localStorage.removeItem(DOGRUDAN); } catch (y) {} yardimAc(); });
+  }
   // Yardim ekrani: cerceve bos kalirsa (hesapsiz acilis da yetmediyse, tarayici onu tanimiyorsa ya da internet yoksa) ne yapilacagini soyler.
   // En alttaki satir ariza icindir: kapi surumu, tarayici, hesapsiz acilis (denendi, yok). Site sonradan gelirse ekran kendiliginden kalkar.
-  function yardimSay() { setTimeout(function () { if (bosMu()) yardimAc(); }, 4000); }
+  function yardimSay() { setTimeout(function () { if (!dogrudan && bosMu()) dogrudanAc(); }, 1500); }
   function yardimAc() {
     if (document.getElementById('yardim')) return;
     var y = document.createElement('div'), t = navigator.userAgent.match(/(SamsungBrowser|EdgA|Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/) || ['', '?', ''];
     y.id = 'yardim';
-    y.innerHTML = '<div><b>Site açılamadı</b><p>Bu telefonda açık olan bir Google hesabı siteyi engelliyor ya da internet yok.</p><ol><li>İnternetini kontrol et, sonra yeniden dene.</li><li>Yine olmazsa tarayıcının gizli sekmesini aç ve adresi oraya yaz:<br><i></i></li></ol><button type="button">Yeniden dene</button><p>Yine açılmazsa bu ekranın fotoğrafını sorumluna gönder.</p><small></small></div>';
+    y.innerHTML = '<div><b>Site açılamadı</b><p>Bu telefonda açık olan bir Google hesabı siteyi engelliyor ya da internet yok.</p><ol><li>İnternetini kontrol et, sonra yeniden dene.</li><li>Yine olmazsa tarayıcının gizli sekmesini aç ve adresi oraya yaz:<br><i></i></li><li>Telefonunda ebeveyn denetimi varsa anne ya da babana söyle.</li></ol><button type="button">Yeniden dene</button><p>Yine açılmazsa bu ekranın fotoğrafını sorumluna gönder.</p><small></small></div>';
     y.querySelector('i').textContent = location.host + location.pathname;
-    y.querySelector('small').textContent = 'Kapı 3 · ' + t[1] + ' ' + t[2] + ' · hesapsız: ' + (hesapsiz ? 'denendi' : olur ? 'denenmedi' : 'yok') + (navigator.onLine === false ? ' · internet yok' : '');
+    y.querySelector('small').textContent = 'Kapı 4 · ' + t[1] + ' ' + t[2] + ' · hesapsız: ' + (hesapsiz ? 'denendi' : olur ? 'denenmedi' : 'yok') + ' · doğrudan: ' + dogrudanSon + (navigator.onLine === false ? ' · internet yok' : '');
     y.querySelector('button').onclick = function () { location.replace(location.pathname + '?y=' + Date.now()); };
     document.body.appendChild(y); yukKalk();
-    var s = setInterval(function () { if (!bosMu()) { clearInterval(s); y.remove(); } }, 500);
+    var s = setInterval(function () { if (!dogrudan && !bosMu()) { clearInterval(s); y.remove(); } }, 500);
   }
-  document.body.appendChild(f);
+  var dogrudanGun = 0; try { dogrudanGun = +localStorage.getItem(DOGRUDAN) || 0; } catch (e) {}
+  var hemen = Date.now() - dogrudanGun < 2592e6;
+  if (!hemen) document.body.appendChild(f);
   // Seritlerin boyu (saat seridi, alttaki cizgi) olculur ve yeni gorunume bildirilir. Acilista gec gelebildigi icin birkac kez bakilir.
   var pr = document.createElement('div');
   pr.style.cssText = 'position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
   document.body.appendChild(pr);
+  if (hemen) dogrudanAc();
   // tam: yeni gorunum 'kenardan kenara ciziyorum' dedi (html.tam). Klasik gorunum bunu soylemez.
   var tam = false, kaynak = null, kaynakYer = '', yollanan = '';
   var vv = window.visualViewport, bekle = 0;
@@ -136,7 +181,7 @@
   window.addEventListener('orientationchange', function () { enBoy = 0; kisaldi = false; });
   if (vv) { klavyeBak(); vv.addEventListener('resize', klavyeBak); }
   window.addEventListener('message', function (e) {
-    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
+    if (!(dogrudan && e.origin === location.origin && e.source === f.contentWindow) && !/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return;
     var d = e.data;
     if (d && (d.ucAylarEkran === 1 || d.ucAylar === 1)) yukKalk();
     if (d && 'ucAylarYazi' in d) { yaziyor = d.ucAylarYazi === 1; if (!yaziyor) { setTimeout(basaAl, 100); setTimeout(basaAl, 500); } return; }
